@@ -1918,6 +1918,7 @@ dependencies = [
  "heck",
  "hif",
  "humility-cli",
+ "humility-cmd-async",
  "humility-cmd-auxflash",
  "humility-cmd-caboose",
  "humility-cmd-console-proxy",
@@ -2022,6 +2023,18 @@ dependencies = [
  "parse_int",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "humility-cmd-async"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "humility-arch-arm",
+ "humility-cli",
+ "humility-core",
+ "humility-doppel",
 ]
 
 [[package]]

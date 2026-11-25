@@ -1799,6 +1799,41 @@ impl HubrisArchive {
         }
     }
 
+    /// Returns the fully qualified name of the struct or enum `goff` (e.g.
+    /// `hubris_async::time::Timer`), or `None` if it has no namespace or
+    /// isn't a struct or enum.
+    pub fn type_full_name(&self, goff: HubrisGoff) -> Option<String> {
+        let (ns, name) = if let Some(s) = self.structs.get(&goff) {
+            (s.namespace, &s.name)
+        } else {
+            let e = self.enums.get(&goff)?;
+            (e.namespace, &e.name)
+        };
+        self.namespaces.to_full_name(ns, name).ok().flatten()
+    }
+
+    /// Looks up the enum in `module` with the fully qualified name `name`
+    /// (e.g. `my_task::my_fn::{async_fn_env#0}`).
+    pub fn lookup_enum_by_full_name(
+        &self,
+        module: &HubrisModule,
+        name: &str,
+    ) -> Result<Option<&HubrisEnum>> {
+        let short = name.rsplit("::").next().unwrap_or(name);
+        let Some(v) = self.enums_byname.get_vec(short) else {
+            return Ok(None);
+        };
+        let m = self.dedup(v.iter().filter(|g| {
+            g.object == module.object
+                && self.type_full_name(**g).as_deref() == Some(name)
+        }))?;
+        match m.as_slice() {
+            [] => Ok(None),
+            [g] => Ok(self.enums.get(g)),
+            _ => bail!("{name} matches more than one enum"),
+        }
+    }
+
     pub fn lookup_union(&self, goff: HubrisGoff) -> Result<&HubrisUnion> {
         match self.unions.get(&goff) {
             Some(union) => Ok(union),
@@ -4814,6 +4849,7 @@ impl HubrisObjectLoader {
                     offset: offs,
                     goff: Some(g),
                     tag: union.tag,
+                    member: Some(member),
                 });
 
                 union.tag = None;
@@ -4832,6 +4868,7 @@ impl HubrisObjectLoader {
                     offset: offs,
                     goff: Some(g),
                     tag: None,
+                    member: Some(member),
                 });
             } else {
                 bail!("union {} is incomplete", parent);
@@ -4985,6 +5022,7 @@ impl HubrisObjectLoader {
                     offset: 0,
                     goff: None,
                     tag: Some(value),
+                    member: Some(goff),
                 });
 
                 Ok(())
@@ -5939,6 +5977,10 @@ pub struct HubrisEnumVariant {
     pub offset: usize,
     pub goff: Option<HubrisGoff>,
     pub tag: Option<Tag>,
+    /// The DWARF member entry describing this variant, if any. Its source
+    /// location (see [`HubrisArchive::lookup_src`]) is where the variant is
+    /// declared; for an `async fn`'s suspend points, that's the `.await`.
+    pub member: Option<HubrisGoff>,
 }
 
 /// Type representing an enum variant tag.
