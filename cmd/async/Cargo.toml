@@ -1,0 +1,12 @@
+[package]
+name = "humility-cmd-async"
+version = "0.1.0"
+edition.workspace = true
+description = "show what each hubris-async task is waiting on"
+
+[dependencies]
+clap.workspace = true
+anyhow.workspace = true
+
+humility.workspace = true
+humility-cli.workspace = true

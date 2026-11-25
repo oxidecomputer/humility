@@ -29,6 +29,7 @@ members = [
     "humility-stack",
     "humility-validate",
     "humility-vpd-lib",
+    "cmd/async",
     "cmd/auxflash",
     "cmd/caboose",
     "cmd/console-proxy",
@@ -154,6 +155,7 @@ humility-spd = { path = "./humility-spd" }
 humility-stack = { path = "./humility-stack" }
 humility-validate = { path = "./humility-validate" }
 humility-vpd-lib = { path = "./humility-vpd-lib" }
+cmd-async = { path = "./cmd/async", package = "humility-cmd-async" }
 cmd-auxflash = { path = "./cmd/auxflash", package = "humility-cmd-auxflash" }
 cmd-caboose = { path = "./cmd/caboose", package = "humility-cmd-caboose" }
 cmd-console-proxy = { path = "./cmd/console-proxy", package = "humility-cmd-console-proxy" }

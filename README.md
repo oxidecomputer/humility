@@ -232,6 +232,7 @@ a specified target.  (In the above example, one could execute `humility
 
 ## Commands
 
+- [humility async](#humility-async): show what each hubris-async task is waiting on
 - [humility auxflash](#humility-auxflash): manipulate auxiliary flash
 - [humility caboose](#humility-caboose): read from the caboose
 - [humility console-proxy](#humility-console-proxy): SP/host console uart proxy
@@ -290,6 +291,48 @@ a specified target.  (In the above example, one could execute `humility
 - [humility validate](#humility-validate): validate presence and operation of devices
 - [humility vpd](#humility-vpd): read or write vital product data (VPD)
 - [humility writeword](#humility-writeword): writes one or more memory words
+### `humility async`
+
+`humility async` shows what each async task in a Hubris task using the
+`hubris-async` executor is waiting on. To Humility, such a task looks
+like any other server blocked in `recv`, however many async tasks it's
+running; this looks inside it.
+
+For each async task, it prints the task's header (whether it's ready to
+run, and the deadline and notifications it's waiting for), then an
+"await tree": the `.await` each `async fn` is suspended at, and what it's
+awaiting there, down to the leaf futures. A `select` shows each of its
+branches.
+
+```console
+$ humility async
+humility: attached to dump
+sequencer:
+pin_sampler: index 6, timer at 574037 (in 485 ms), notifications 0x3f, last polled at 573537 (15 ms ago)
+└─ async fn drv_psc_seq_server::pin_sampler::pin_sampler at drv/psc-seq-server/src/main.rs:720
+   └─ select
+      ├─ notification::wait(0x3f)
+      └─ Timer until 574037 (in 485 ms)
+psu_lifecycle[0]: index 0, last polled at 573537 (15 ms ago)
+└─ async fn drv_psc_seq_server::psu_lifecycle::psu_lifecycle at drv/psc-seq-server/src/main.rs:741
+   └─ async fn drv_psc_seq_server::wait_for_presence at drv/psc-seq-server/src/main.rs:988
+      └─ async fn hubris_async::watch::{impl#1}::wait_for at lib/hubris-async/src/watch.rs:110
+         └─ drv_psc_seq_server::PINS.changed()
+...
+```
+
+This works without any instrumentation in the firmware, by decoding each
+async task's future using the compiler's debug info, in the style of
+[lildb](https://cliffle.com/blog/lildb/). It relies on details of how
+rustc lays out and describes `async fn` state machines, which aren't
+stable, so it may need updating for new toolchains.
+
+Use `--locals` to also show the local variables saved at each `.await`.
+
+You can also give a name, to only show async tasks whose name (or whose
+Hubris task's name) contains it.
+
+
 ### `humility auxflash`
 
 Tools to interact with the auxiliary flash, described in RFD 311.
