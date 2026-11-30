@@ -328,6 +328,10 @@ async task's future using the compiler's debug info, in the style of
 rustc lays out and describes `async fn` state machines, which aren't
 stable, so it may need updating for new toolchains.
 
+If the Hubris task panicked or faulted while polling an async task, that
+async task is marked "being polled". Its await tree then shows where it
+last suspended, which is where it resumed from.
+
 Use `--locals` to also show the local variables saved at each `.await`.
 
 You can also give a name, to only show async tasks whose name (or whose

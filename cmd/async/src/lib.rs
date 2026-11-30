@@ -39,6 +39,10 @@
 //! rustc lays out and describes `async fn` state machines, which aren't
 //! stable, so it may need updating for new toolchains.
 //!
+//! If the Hubris task panicked or faulted while polling an async task, that
+//! async task is marked "being polled". Its await tree then shows where it
+//! last suspended, which is where it resumed from.
+//!
 //! Use `--locals` to also show the local variables saved at each `.await`.
 //!
 //! You can also give a name, to only show async tasks whose name (or whose
@@ -55,6 +59,10 @@ use humility_cli::{ExecutionContext, humility_cmd};
 /// The name of the static that `#[hubris_async::task]` declares to hold each
 /// async task.
 const STORAGE: &str = "__HUBRIS_ASYNC_TASK_STORAGE";
+
+/// The name of the static that points to the header of the async task being
+/// polled, if any.
+const POLLING: &str = "HUBRIS_ASYNC_POLLING";
 
 #[derive(Parser, Debug)]
 #[clap(name = "async", about = env!("CARGO_PKG_DESCRIPTION"))]
@@ -497,7 +505,13 @@ struct Storage<'a> {
     buf: Vec<u8>,
 }
 
-fn print_storage(d: &mut Decoder, s: &Storage) -> Result<()> {
+/// Prints the async tasks in `s`. `polling` is the address of the header of
+/// the async task being polled in this Hubris task, if any.
+fn print_storage(
+    d: &mut Decoder,
+    s: &Storage,
+    polling: Option<u32>,
+) -> Result<()> {
     let hubris = d.hubris;
     let fn_name = s.path.rsplit("::").next().unwrap_or(s.path);
     let future_name = format!("{}::{fn_name}::{{async_fn_env#0}}", s.path);
@@ -533,6 +547,9 @@ fn print_storage(d: &mut Decoder, s: &Storage) -> Result<()> {
         }
 
         let mut status = vec![];
+        if polling == Some(s.variable.addr + h as u32) {
+            status.push("being polled".to_string());
+        }
         if let Some(index) = d.read_member_uint(&s.buf, h, hg, "index")? {
             status.push(format!("index {index}"));
         }
@@ -575,7 +592,12 @@ fn asyncs(subargs: AsyncArgs, context: &mut ExecutionContext) -> Result<()> {
 
     let suffix = format!("::{STORAGE}");
     let mut storages = vec![];
+    let mut pollings = vec![];
     for (name, variable) in hubris.qualified_variables() {
+        if name == POLLING || name.ends_with(&format!("::{POLLING}")) {
+            pollings.push(variable);
+            continue;
+        }
         let Some(path) = name.strip_suffix(&suffix) else { continue };
         let module = hubris.lookup_module(HubrisTask::from(variable.goff))?;
         if let Some(filter) = &subargs.name
@@ -605,6 +627,15 @@ fn asyncs(subargs: AsyncArgs, context: &mut ExecutionContext) -> Result<()> {
         for s in &mut storages {
             core.read_bulk(s.variable.addr, &mut s.buf)?;
         }
+        let mut polling = HashMap::new();
+        for v in &pollings {
+            let mut buf = [0; 4];
+            core.read_bulk(v.addr, &mut buf)?;
+            let addr = u32::from_le_bytes(buf);
+            if addr != 0 {
+                polling.insert(HubrisTask::from(v.goff), addr);
+            }
+        }
 
         let mut d = Decoder {
             hubris,
@@ -623,7 +654,7 @@ fn asyncs(subargs: AsyncArgs, context: &mut ExecutionContext) -> Result<()> {
                 println!("{}:", s.module.name);
                 module = Some(s.module.task);
             }
-            print_storage(&mut d, s)?;
+            print_storage(&mut d, s, polling.get(&s.module.task).copied())?;
         }
         Ok(())
     })();
