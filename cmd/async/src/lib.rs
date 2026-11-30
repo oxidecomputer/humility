@@ -607,8 +607,11 @@ fn print_storage(
             Some(m) if m != 0 => status.push(format!("pending {m:#x}")),
             _ => {}
         }
-        if let Some(Some(t)) =
-            d.read_member_option(&s.buf, h, hg, "last_poll")?
+        // A task being polled was last polled just now, so this would only
+        // say when the poll began.
+        if polled.is_none()
+            && let Some(Some(t)) =
+                d.read_member_option(&s.buf, h, hg, "last_poll")?
         {
             status.push(format!("last polled at {}", when(t, d.now)));
         }
