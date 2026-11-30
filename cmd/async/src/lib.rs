@@ -587,9 +587,6 @@ fn print_storage(
 
         let mut status = vec![];
         let polled = polling.filter(|p| p.header == s.variable.addr + h as u32);
-        if polled.is_some() {
-            status.push("being polled".to_string());
-        }
         if let Some(index) = d.read_member_uint(&s.buf, h, hg, "index")? {
             status.push(format!("index {index}"));
         }
@@ -607,11 +604,12 @@ fn print_storage(
             Some(m) if m != 0 => status.push(format!("pending {m:#x}")),
             _ => {}
         }
-        // A task being polled was last polled just now, so this would only
-        // say when the poll began.
-        if polled.is_none()
-            && let Some(Some(t)) =
-                d.read_member_option(&s.buf, h, hg, "last_poll")?
+        // For a task being polled, `last_poll` is when the poll that never
+        // finished began, so say it's being polled instead.
+        if polled.is_some() {
+            status.push("being polled".to_string());
+        } else if let Some(Some(t)) =
+            d.read_member_option(&s.buf, h, hg, "last_poll")?
         {
             status.push(format!("last polled at {}", when(t, d.now)));
         }
