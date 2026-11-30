@@ -40,8 +40,9 @@
 //! stable, so it may need updating for new toolchains.
 //!
 //! If the Hubris task panicked or faulted while polling an async task, that
-//! async task is marked "being polled". Its await tree then shows where it
-//! last suspended, which is where it resumed from.
+//! async task is marked "being polled", followed by the panic message or
+//! fault. Its await tree then shows where it last suspended, which is where
+//! it resumed from.
 //!
 //! Use `--locals` to also show the local variables saved at each `.await`.
 //!
@@ -54,7 +55,9 @@ use anyhow::{Result, anyhow, bail};
 use clap::Parser;
 use humility::core::Core;
 use humility::hubris::*;
+use humility_arch_arm::ARMRegister;
 use humility_cli::{ExecutionContext, humility_cmd};
+use humility_doppel::{FaultInfo, Task, TaskState};
 
 /// The name of the static that `#[hubris_async::task]` declares to hold each
 /// async task.
@@ -505,12 +508,48 @@ struct Storage<'a> {
     buf: Vec<u8>,
 }
 
-/// Prints the async tasks in `s`. `polling` is the address of the header of
-/// the async task being polled in this Hubris task, if any.
+/// The async task being polled in a Hubris task.
+struct Polling {
+    /// The address of the async task's header.
+    header: u32,
+    /// The panic message or fault that stopped the Hubris task, if any.
+    fault: Option<String>,
+}
+
+/// Describes the fault that stopped Hubris task `t`, if it has faulted.
+fn fault(
+    hubris: &HubrisArchive,
+    core: &mut dyn Core,
+    tcbs: &[Task],
+    t: HubrisTask,
+) -> Result<Option<String>> {
+    let HubrisTask::Task(i) = t else { return Ok(None) };
+    let Some(TaskState::Faulted { fault, .. }) =
+        tcbs.get(i as usize).map(|t| t.state)
+    else {
+        return Ok(None);
+    };
+    if fault != FaultInfo::Panic {
+        return Ok(Some(format!("fault: {fault:?}")));
+    }
+    // The panic message is in the task's saved R4 (address) and R5
+    // (length), as `humility tasks` reads it.
+    let regs = hubris.registers(core, t)?;
+    let (Some(&addr), Some(&len)) =
+        (regs.get(&ARMRegister::R4), regs.get(&ARMRegister::R5))
+    else {
+        bail!("can't read panic message registers");
+    };
+    let mut buf = vec![0; len.min(255) as usize];
+    core.read_bulk(addr, &mut buf)?;
+    Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
+}
+
+/// Prints the async tasks in `s`, and which is being polled, if any.
 fn print_storage(
     d: &mut Decoder,
     s: &Storage,
-    polling: Option<u32>,
+    polling: Option<&Polling>,
 ) -> Result<()> {
     let hubris = d.hubris;
     let fn_name = s.path.rsplit("::").next().unwrap_or(s.path);
@@ -547,7 +586,8 @@ fn print_storage(
         }
 
         let mut status = vec![];
-        if polling == Some(s.variable.addr + h as u32) {
+        let polled = polling.filter(|p| p.header == s.variable.addr + h as u32);
+        if polled.is_some() {
             status.push("being polled".to_string());
         }
         if let Some(index) = d.read_member_uint(&s.buf, h, hg, "index")? {
@@ -571,6 +611,10 @@ fn print_storage(
             d.read_member_option(&s.buf, h, hg, "last_poll")?
         {
             status.push(format!("last polled at {}", when(t, d.now)));
+        }
+        // Last, since a panic message can contain anything.
+        if let Some(f) = polled.and_then(|p| p.fault.as_ref()) {
+            status.push(f.clone());
         }
         println!("{label}: {}", status.join(", "));
 
@@ -627,13 +671,24 @@ fn asyncs(subargs: AsyncArgs, context: &mut ExecutionContext) -> Result<()> {
         for s in &mut storages {
             core.read_bulk(s.variable.addr, &mut s.buf)?;
         }
-        let mut polling = HashMap::new();
+        let mut headers = vec![];
         for v in &pollings {
             let mut buf = [0; 4];
             core.read_bulk(v.addr, &mut buf)?;
-            let addr = u32::from_le_bytes(buf);
-            if addr != 0 {
-                polling.insert(HubrisTask::from(v.goff), addr);
+            let header = u32::from_le_bytes(buf);
+            if header != 0 {
+                headers.push((HubrisTask::from(v.goff), header));
+            }
+        }
+        let mut polling = HashMap::new();
+        if !headers.is_empty() {
+            let (base, count) = hubris.task_table(core)?;
+            let task_t = hubris.lookup_struct_byname("Task")?;
+            let tcbs =
+                Task::load_tcbs(hubris, core, base, count as usize, task_t)?;
+            for (t, header) in headers {
+                let fault = fault(hubris, core, &tcbs, t)?;
+                polling.insert(t, Polling { header, fault });
             }
         }
 
@@ -654,7 +709,7 @@ fn asyncs(subargs: AsyncArgs, context: &mut ExecutionContext) -> Result<()> {
                 println!("{}:", s.module.name);
                 module = Some(s.module.task);
             }
-            print_storage(&mut d, s, polling.get(&s.module.task).copied())?;
+            print_storage(&mut d, s, polling.get(&s.module.task))?;
         }
         Ok(())
     })();

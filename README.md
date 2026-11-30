@@ -329,8 +329,9 @@ rustc lays out and describes `async fn` state machines, which aren't
 stable, so it may need updating for new toolchains.
 
 If the Hubris task panicked or faulted while polling an async task, that
-async task is marked "being polled". Its await tree then shows where it
-last suspended, which is where it resumed from.
+async task is marked "being polled", followed by the panic message or
+fault. Its await tree then shows where it last suspended, which is where
+it resumed from.
 
 Use `--locals` to also show the local variables saved at each `.await`.
 

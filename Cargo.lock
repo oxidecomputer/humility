@@ -2031,8 +2031,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "humility-arch-arm",
  "humility-cli",
  "humility-core",
+ "humility-doppel",
 ]
 
 [[package]]
