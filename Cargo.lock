@@ -1319,18 +1319,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "48c757948c5ede0e46177b7add2e67155f70e33c07fea8284df6576da70b3719"
 
 [[package]]
-name = "embedded-io"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef1a6892d9eef45c8fa6b9e0086428a2cca8491aca8f787c534a3d6d0bcb3ced"
-
-[[package]]
-name = "embedded-io"
-version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
-
-[[package]]
 name = "encode_unicode"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1949,7 +1937,6 @@ dependencies = [
  "humility-cmd-monorail",
  "humility-cmd-mwocp",
  "humility-cmd-net",
- "humility-cmd-nprpc",
  "humility-cmd-pmbus",
  "humility-cmd-power",
  "humility-cmd-powershelf",
@@ -1971,6 +1958,7 @@ dependencies = [
  "humility-cmd-stackmargin",
  "humility-cmd-stmsecure",
  "humility-cmd-tasks",
+ "humility-cmd-temperance",
  "humility-cmd-test",
  "humility-cmd-tofino-eeprom",
  "humility-cmd-validate",
@@ -2484,22 +2472,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "humility-cmd-nprpc"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "humility-cli",
- "humility-core",
- "humility-doppel",
- "humility-net",
- "nprpc",
- "nprpc-udp",
- "postcard-dyn-ng",
- "serde_json",
-]
-
-[[package]]
 name = "humility-cmd-pmbus"
 version = "0.1.0"
 dependencies = [
@@ -2816,6 +2788,24 @@ dependencies = [
  "humility-stack",
  "num-traits",
  "parse_int",
+]
+
+[[package]]
+name = "humility-cmd-temperance"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "humility-cli",
+ "humility-core",
+ "humility-doppel",
+ "humility-net",
+ "postcard 2.0.0-rc.2",
+ "postcard-dyn",
+ "postcard-schema",
+ "serde_json",
+ "temperance",
+ "temperance-udp",
 ]
 
 [[package]]
@@ -4022,15 +4012,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nprpc-udp"
-version = "2.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ce6bbc8a4457eeee1b482ceb201b818fe86936766630352d98e8e1b41d97090"
-dependencies = [
- "nprpc",
-]
-
-[[package]]
 name = "nu-ansi-term"
 version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4531,10 +4512,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6764c3b5dd454e283a30e6dfe78e9b31096d9e32036b5d1eaac7a6119ccb9a24"
 dependencies = [
  "cobs 0.3.0",
- "embedded-io 0.4.0",
- "embedded-io 0.6.1",
  "heapless 0.7.17",
  "serde",
+]
+
+[[package]]
+name = "postcard"
+version = "2.0.0-rc.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "95e57b0923300c8f909af99dd787444e7f5a3f196a9bd5e0cd2e90f6b139a13b"
+dependencies = [
+ "postcard-core 1.0.0-rc.2",
+ "serde_core",
 ]
 
 [[package]]
@@ -4550,6 +4539,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bf7737a8bb36950c96cf9ab4b3a1580d348cfc832f923f3d4b294b7427ea28e3"
 
 [[package]]
+name = "postcard-core"
+version = "1.0.0-rc.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a3a95764abcf6a423c4f198ff7b54d1a8903f6a97292699a45143d34f54bfb8d"
+
+[[package]]
+name = "postcard-derive"
+version = "0.4.0-rc.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "31c06aac7a4bc7cc3c5d5cc33007d9cf256215ded84b4ebffc05fd26d97dff3c"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
 name = "postcard-derive-ng"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4561,15 +4567,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "postcard-dyn-ng"
-version = "0.4.1"
+name = "postcard-dyn"
+version = "0.5.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d2e080617d486b71e0d4f0d827085dba3a7bdaf4b9b659904fa4acff1dff370a"
+checksum = "7aa2072a05884578b6efff6b412156ef646d1764dbec771112b8dd1c37fccda0"
 dependencies = [
- "postcard 1.1.3",
- "postcard-schema-ng",
+ "postcard-core 1.0.0-rc.2",
+ "postcard-schema",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "postcard-schema"
+version = "0.5.0-rc.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65b74b0132ee7d4a951d7970dfaf4f108113102b600257b918e785959af4a32c"
+dependencies = [
+ "postcard-core 1.0.0-rc.2",
+ "postcard-derive",
+ "postcard-schema-ng",
+ "serde",
 ]
 
 [[package]]
@@ -4578,7 +4596,7 @@ version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "984ce98c9990724b6ff8280271f7f9a222277140ffe869f94d30f60584ed45fd"
 dependencies = [
- "postcard-core",
+ "postcard-core 0.1.0",
  "postcard-derive-ng",
  "serde",
 ]
@@ -5626,6 +5644,27 @@ name = "tap"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "55937e1799185b12863d447f42597ed69d9928686b8d88a1df17376a097d8369"
+
+[[package]]
+name = "temperance"
+version = "3.0.0-rc.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "485b23f171646122404d5547e3b679ce32f73a8d9ae3427e6762b591fb2dbb65"
+dependencies = [
+ "postcard 2.0.0-rc.2",
+ "postcard-schema",
+ "serde",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "temperance-udp"
+version = "3.0.0-rc.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b4a2cc2d6efc6ec73cde50112803ac6f4e55a2e23c784e499abf7eb193e5ff84"
+dependencies = [
+ "temperance",
+]
 
 [[package]]
 name = "tempfile"

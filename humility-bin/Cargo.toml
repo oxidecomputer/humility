@@ -58,7 +58,6 @@ cmd-jefe = { workspace = true }
 cmd-lpc55gpio = { workspace = true }
 cmd-manifest = { workspace = true }
 cmd-map = { workspace = true }
-cmd-nprpc = { workspace = true }
 cmd-monorail = { workspace = true }
 cmd-mwocp = { workspace = true }
 cmd-net = { workspace = true }
@@ -79,6 +78,7 @@ cmd-spd = { workspace = true }
 cmd-spi = { workspace = true }
 cmd-stackmargin = { workspace = true }
 cmd-tasks = { workspace = true }
+cmd-temperance = { workspace = true }
 cmd-test = { workspace = true }
 cmd-validate = { workspace = true }
 cmd-vpd = { workspace = true }

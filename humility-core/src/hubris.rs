@@ -4152,7 +4152,19 @@ impl HubrisObjectLoader {
 
         // Find the nprpc symbols first so we can extract their task-specific
         // type info (`goff`) from DWARF in the next step.
-        self.nprpc_raw_schemas = Self::nprpc_schema_symbols(buffer, &elf)?;
+        self.nprpc_raw_schemas =
+            Self::schema_symbols(buffer, &elf, NPRPC_SCHEMA_SECTION)?;
+
+        // Temperance schemas are encoded as postcard bytes, instead of using
+        // DWARF reflection.
+        let temperance_schemas =
+            Self::schema_symbols(buffer, &elf, TEMPERANCE_SCHEMA_SECTION)?
+                .into_iter()
+                .map(|(linkage, contents)| HubrisTemperanceSchema {
+                    name: format!("{:#}", rustc_demangle::demangle(&linkage)),
+                    contents,
+                })
+                .collect();
 
         self.load_object_dwarf(task, buffer, &elf)
             .with_context(|| format!("{}: failed to load DWARF", object))?;
@@ -4183,6 +4195,7 @@ impl HubrisObjectLoader {
                 task,
                 iface,
                 nprpc_schemas,
+                temperance_schemas,
             },
         );
 
@@ -4505,16 +4518,19 @@ impl HubrisObjectLoader {
 
     /// Returns each symbol in the `.nprpc_schema` section as a map of linkage
     /// names to raw symbol contents.
-    fn nprpc_schema_symbols(
+    ///
+    /// Also used for the `.temperance_schema` section.
+    fn schema_symbols(
         buffer: &[u8],
         elf: &goblin::elf::Elf,
+        section: &str,
     ) -> Result<HashMap<String, Vec<u8>>> {
         let mut out = HashMap::new();
 
-        // Do we have an `nprpc` schema section at all?
+        // Do we have this schema section at all?
         let Some((shndx, shdr)) =
             elf.section_headers.iter().enumerate().find(|(_, sh)| {
-                elf.shdr_strtab.get_at(sh.sh_name) == Some(NPRPC_SCHEMA_SECTION)
+                elf.shdr_strtab.get_at(sh.sh_name) == Some(section)
             })
         else {
             return Ok(out);
@@ -4534,6 +4550,11 @@ impl HubrisObjectLoader {
             // using `humility-doppel`.
             //
             // https://docs.rs/nprpc/latest/nprpc/flat/struct.FlatInterface.html
+            //
+            // In `.temperance_schema`, they are instead byte arrays of the
+            // encoded `FlatInterface`.
+            //
+            // https://docs.rs/postcard-schema/0.5.0-rc.2/postcard_schema/table/index.html
             let contents = sym
                 .st_value
                 .checked_sub(shdr.sh_addr)
@@ -6484,6 +6505,7 @@ pub struct HubrisModule {
     pub heapbss: (Option<u32>, Option<u32>),
     pub iface: Option<Interface>,
     pub nprpc_schemas: Vec<HubrisNprpcSchema>,
+    pub temperance_schemas: Vec<HubrisTemperanceSchema>,
 }
 
 /// Section containing `nprpc` interface schemas, see
@@ -6500,6 +6522,22 @@ pub struct HubrisNprpcSchema {
     pub name: String,
     /// Type of the static
     pub goff: HubrisGoff,
+    /// Contents of the static
+    pub contents: Vec<u8>,
+}
+
+/// Section containing `temperance` interface schemas, see
+/// `temperance_net::expose_interface!` in Hubris.
+pub const TEMPERANCE_SCHEMA_SECTION: &str = ".temperance_schema";
+
+/// A static in the `.temperance_schema` section of a module
+///
+/// Each static holds the postcard encoding of a
+/// `temperance::flat::FlatInterface`, so it is deserialized without DWARF info.
+#[derive(Clone, Debug)]
+pub struct HubrisTemperanceSchema {
+    /// Demangled name of the static
+    pub name: String,
     /// Contents of the static
     pub contents: Vec<u8>,
 }
