@@ -1,0 +1,11 @@
+[package]
+name = "humility-cmd-nprpc"
+version = "0.1.0"
+edition.workspace = true
+description = "alias for `humility temperance`"
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { workspace = true }
+cmd-temperance = { workspace = true }
+humility-cli = { workspace = true }

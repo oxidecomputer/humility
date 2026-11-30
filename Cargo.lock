@@ -1937,6 +1937,7 @@ dependencies = [
  "humility-cmd-monorail",
  "humility-cmd-mwocp",
  "humility-cmd-net",
+ "humility-cmd-nprpc",
  "humility-cmd-pmbus",
  "humility-cmd-power",
  "humility-cmd-powershelf",
@@ -2469,6 +2470,16 @@ dependencies = [
  "humility-hiffy",
  "humility-idol",
  "parse_int",
+]
+
+[[package]]
+name = "humility-cmd-nprpc"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "humility-cli",
+ "humility-cmd-temperance",
 ]
 
 [[package]]

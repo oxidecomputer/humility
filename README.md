@@ -263,6 +263,7 @@ a specified target.  (In the above example, one could execute `humility
 - [humility monorail](#humility-monorail): Management network control and debugging
 - [humility mwocp](#humility-mwocp): Murata power shelf operations
 - [humility net](#humility-net): Management network device-side control and debugging
+- [humility nprpc](#humility-nprpc): alias for `humility temperance`
 - [humility pmbus](#humility-pmbus): scan for and read PMBus devices
 - [humility power](#humility-power): show power-related information
 - [humility powershelf](#humility-powershelf): inspect powershelf over the management network
@@ -1823,6 +1824,14 @@ This subcommand shows the internal counters on the management network links.
 It is only functional on the fully supported boards listed above.  In
 addition, the MAC-side counters are only supported on the VSC8562, not the
 VSC8552; this is indicated with `--` in the relevant table positions.
+
+
+### `humility nprpc`
+
+`humility nprpc` is an alias for [`humility temperance`], kept for backwards
+compatibility. It takes the same arguments.
+
+[`humility temperance`]: #humility-temperance
 
 
 ### `humility pmbus`
