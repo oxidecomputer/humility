@@ -13,7 +13,8 @@
 //! run, and the deadline and notifications it's waiting for), then an
 //! "await tree": the `.await` each `async fn` is suspended at, and what it's
 //! awaiting there, down to the leaf futures. A `select` shows each of its
-//! branches.
+//! branches. A future behind a `dyn Future` pointer shows as `dyn Future`,
+//! with its address and vtable, since its concrete type isn't known.
 //!
 //! ```console
 //! $ humility async
@@ -221,8 +222,8 @@ impl Decoder<'_> {
     }
 
     /// Whether a value of type `goff` contains a future we know how to
-    /// describe: an `async fn` state machine, or one of `hubris-async`'s
-    /// leaf futures.
+    /// describe: an `async fn` state machine, one of `hubris-async`'s leaf
+    /// futures, or a `dyn Future` pointer.
     fn contains_future(&mut self, goff: HubrisGoff) -> bool {
         if let Some(&r) = self.contains_future.get(&goff) {
             return r;
@@ -264,6 +265,13 @@ impl Decoder<'_> {
             "hubris_async::notification::Notification" => Some("Notification"),
             "hubris_async::watch::Changed" => Some("Changed"),
             "hubris_async::select::Select" => Some("Select"),
+            // A fat pointer, e.g. `&mut dyn core::future::future::Future`,
+            // not the `dyn Future` it points to.
+            n if n.starts_with('&')
+                && n.ends_with("dyn core::future::future::Future") =>
+            {
+                Some("dyn Future")
+            }
             _ => None,
         }
     }
@@ -324,6 +332,19 @@ impl Decoder<'_> {
                         None => format!("Watch at {w:#x}"),
                     };
                     Ok(Node::leaf(format!("{what}.changed()")))
+                }
+                Some("dyn Future") => {
+                    let p =
+                        self.read_member_uint(buf, offset, goff, "pointer")?;
+                    let v =
+                        self.read_member_uint(buf, offset, goff, "vtable")?;
+                    let label = match (p, v) {
+                        (Some(p), Some(v)) => {
+                            format!("dyn Future at {p:#x} (vtable {v:#x})")
+                        }
+                        _ => "dyn Future".to_string(),
+                    };
+                    Ok(Node::leaf(label))
                 }
                 Some("Select") => Ok(Node {
                     label: "select".to_string(),
