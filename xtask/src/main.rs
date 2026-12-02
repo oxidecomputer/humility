@@ -18,7 +18,7 @@ enum Xtask {
     /// Build the humility binary and produce a Helios (p5p) package.
     Package {
         /// Skip building the humility binary; package the existing
-        /// `target/release/humility`.
+        /// `target/p5p/humility`.
         #[arg(long)]
         skip_build: bool,
     },
@@ -126,13 +126,13 @@ fn make_package(skip_build: bool) -> Result<()> {
 
     if !skip_build {
         let status = Command::new("cargo")
-            .args(["build", "--release", "-p", "humility-bin"])
+            .args(["build", "--profile", "p5p", "-p", "humility-bin"])
             .current_dir(&root)
             .status()
             .context("failed to run `cargo build`")?;
 
         if !status.success() {
-            bail!("`cargo build --release -p humility-bin` failed");
+            bail!("`cargo build --profile p5p -p humility-bin` failed");
         }
     }
 

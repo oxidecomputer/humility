@@ -6,14 +6,14 @@
 #
 # Build a Helios (IPS) package for humility. This is normally invoked via
 # `cargo xtask package`, which builds the binary first; it can also be run
-# directly from the pkg/ directory once target/release/humility exists.
+# directly from the pkg/ directory once target/p5p/humility exists.
 #
 
 typeset -r PUBLISHER=helios
 typeset -r HELIOS_RELEASE=$(awk -F= '/^VERSION=/{print $2}' /etc/os-release)
 typeset -r COMMIT_COUNT=$(git rev-list --count HEAD)
 typeset -r REPO=packages/repo
-typeset -r BINARY=../target/release/humility
+typeset -r BINARY=../target/p5p/humility
 typeset -ri TAG=0
 set -e
 
