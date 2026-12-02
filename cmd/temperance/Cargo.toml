@@ -1,0 +1,19 @@
+[package]
+name = "humility-cmd-temperance"
+version = "0.1.0"
+edition.workspace = true
+description = "list and call temperance interfaces"
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { workspace = true }
+humility = { workspace = true }
+humility-cli = { workspace = true }
+humility-doppel = { workspace = true }
+humility-net = { workspace = true }
+postcard2 = { workspace = true }
+postcard-dyn = { workspace = true }
+postcard-schema = { workspace = true }
+serde_json = { workspace = true }
+temperance = { workspace = true }
+temperance-udp = { workspace = true }
