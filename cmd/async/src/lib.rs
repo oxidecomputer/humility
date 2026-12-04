@@ -14,7 +14,9 @@
 //! "await tree": the `.await` each `async fn` is suspended at, and what it's
 //! awaiting there, down to the leaf futures. A `select` shows each of its
 //! branches. A future behind a `dyn Future` pointer shows as `dyn Future`,
-//! with its address and vtable, since its concrete type isn't known.
+//! with its address and vtable, since its concrete type isn't known. Any
+//! other future it doesn't recognize, such as a hand-written one, shows as
+//! its type name, with any futures inside it that it does recognize.
 //!
 //! ```console
 //! $ humility async
@@ -295,7 +297,21 @@ impl Decoder<'_> {
             .map(|(n, _)| n)
     }
 
+    /// Formats the value of type `goff` at the start of `buf`.
+    fn format(&self, buf: &[u8], goff: HubrisGoff) -> Result<String> {
+        let fmt = HubrisPrintFormat {
+            hex: !self.args.decimal,
+            ..HubrisPrintFormat::default()
+        };
+        self.hubris.printfmt(buf, goff, fmt)
+    }
+
     /// Describes the future of type `goff` at `offset` in `buf`.
+    ///
+    /// This is only called on values known to be futures from where they
+    /// are (an async task, an `.await`, a `select` branch) or from their
+    /// type, so it describes any type it doesn't recognize, rather than
+    /// leaving it out.
     fn decode(
         &mut self,
         buf: &[u8],
@@ -313,12 +329,12 @@ impl Decoder<'_> {
                     self.base_name(goff).unwrap_or_else(|| e.name.clone()),
                     v.name
                 );
-                let mut children = vec![];
-                if let Some(vg) = v.goff {
-                    children =
-                        self.decode_members(buf, offset + v.offset, vg)?;
+                match v.goff {
+                    Some(vg) => {
+                        self.decode_opaque(buf, offset + v.offset, vg, label)
+                    }
+                    None => Ok(Node::leaf(label)),
                 }
-                Ok(Node { label, children })
             }
             HubrisType::Struct(s) => match self.leaf_kind(goff) {
                 Some("Timer") => {
@@ -357,16 +373,23 @@ impl Decoder<'_> {
                     };
                     Ok(Node::leaf(label))
                 }
-                Some("Select") => Ok(Node {
-                    label: "select".to_string(),
-                    children: self.decode_members(buf, offset, goff)?,
-                }),
-                _ => Ok(Node {
-                    label: self
-                        .base_name(goff)
-                        .unwrap_or_else(|| s.name.clone()),
-                    children: self.decode_members(buf, offset, goff)?,
-                }),
+                Some("Select") => {
+                    // `select` requires both branches to be futures.
+                    let mut children = vec![];
+                    for m in &s.members {
+                        children.push(self.decode(
+                            buf,
+                            offset + m.offset,
+                            m.goff,
+                        )?);
+                    }
+                    Ok(Node { label: "select".to_string(), children })
+                }
+                _ => {
+                    let label =
+                        self.base_name(goff).unwrap_or_else(|| s.name.clone());
+                    self.decode_opaque(buf, offset, goff, label)
+                }
             },
             HubrisType::Array(a) => {
                 let size = self.size(a.goff)?;
@@ -389,26 +412,35 @@ impl Decoder<'_> {
                 node.label = format!("{} (at {addr:#x})", node.label);
                 Ok(node)
             }
-            _ => bail!("{goff} isn't a future"),
+            _ => Ok(Node::leaf(
+                self.base_name(goff).unwrap_or_else(|| format!("{goff}")),
+            )),
         }
     }
 
-    /// Describes each member of the struct at `offset` that contains a
-    /// future.
-    fn decode_members(
+    /// Describes a future we don't know how to interpret, the struct of type
+    /// `goff` at `offset`, labelled `label`: the futures we recognize inside
+    /// it, and with `--locals`, its other fields.
+    fn decode_opaque(
         &mut self,
         buf: &[u8],
         offset: usize,
         goff: HubrisGoff,
-    ) -> Result<Vec<Node>> {
+        label: String,
+    ) -> Result<Node> {
         let s = self.hubris.lookup_struct(goff)?;
-        let mut children = vec![];
+        let mut fields = vec![];
+        let mut futures = vec![];
         for m in &s.members {
             if self.contains_future(m.goff) {
-                children.push(self.decode(buf, offset + m.offset, m.goff)?);
+                futures.push(self.decode(buf, offset + m.offset, m.goff)?);
+            } else if self.args.locals {
+                let val = self.format(&buf[offset + m.offset..], m.goff)?;
+                fields.push(Node::leaf(format!("{} = {val}", m.name)));
             }
         }
-        Ok(children)
+        fields.extend(futures);
+        Ok(Node { label, children: fields })
     }
 
     /// Describes the `async fn` (or block) state machine `e` at `offset`.
@@ -462,10 +494,6 @@ impl Decoder<'_> {
 
         let mut children = vec![];
         if self.args.locals {
-            let fmt = HubrisPrintFormat {
-                hex: !self.args.decimal,
-                ..HubrisPrintFormat::default()
-            };
             // The debug info can list a variable more than once at the same
             // offset, e.g. an argument and the local it's moved into.
             let mut seen = vec![];
@@ -476,23 +504,12 @@ impl Decoder<'_> {
                     continue;
                 }
                 seen.push((&m.name, m.offset));
-                let val = self.hubris.printfmt(
-                    &buf[base + m.offset..],
-                    m.goff,
-                    fmt,
-                )?;
+                let val = self.format(&buf[base + m.offset..], m.goff)?;
                 children.push(Node::leaf(format!("{} = {val}", m.name)));
             }
         }
         if let Ok(m) = state.lookup_member("__awaitee") {
-            if self.contains_future(m.goff) {
-                children.push(self.decode(buf, base + m.offset, m.goff)?);
-            } else {
-                let ty = self
-                    .base_name(m.goff)
-                    .unwrap_or_else(|| format!("{}", m.goff));
-                children.push(Node::leaf(format!("awaiting {ty}")));
-            }
+            children.push(self.decode(buf, base + m.offset, m.goff)?);
         }
 
         Ok(Node { label: format!("{what} at {at}"), children })

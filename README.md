@@ -303,7 +303,9 @@ run, and the deadline and notifications it's waiting for), then an
 "await tree": the `.await` each `async fn` is suspended at, and what it's
 awaiting there, down to the leaf futures. A `select` shows each of its
 branches. A future behind a `dyn Future` pointer shows as `dyn Future`,
-with its address and vtable, since its concrete type isn't known.
+with its address and vtable, since its concrete type isn't known. Any
+other future it doesn't recognize, such as a hand-written one, shows as
+its type name, with any futures inside it that it does recognize.
 
 ```console
 $ humility async
