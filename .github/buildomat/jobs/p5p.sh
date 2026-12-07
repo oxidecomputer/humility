@@ -7,6 +7,10 @@
 #: output_rules = [
 #:   "=/out/humility.p5p",
 #:   "=/out/humility.p5p.sha256",
+#:   "=/out/humility",
+#:   "=/out/humility.sha256",
+#:   "=/out/humility-probeless",
+#:   "=/out/humility-probeless.sha256",
 #: ]
 #:
 #: [[publish]]
@@ -18,6 +22,26 @@
 #: series = "repo"
 #: name = "humility.p5p.sha256"
 #: from_output = "/out/humility.p5p.sha256"
+#:
+#: [[publish]]
+#: series = "bin"
+#: name = "humility"
+#: from_output = "/out/humility"
+#:
+#: [[publish]]
+#: series = "bin"
+#: name = "humility.sha256"
+#: from_output = "/out/humility.sha256"
+#:
+#: [[publish]]
+#: series = "bin"
+#: name = "humility-probeless"
+#: from_output = "/out/humility-probeless"
+#:
+#: [[publish]]
+#: series = "bin"
+#: name = "humility-probeless.sha256"
+#: from_output = "/out/humility-probeless.sha256"
 #:
 
 set -ex
@@ -44,7 +68,8 @@ cargo --version
 rustc --version
 
 #
-# `cargo xtask package` builds the humility binary and produces the p5p.
+# `cargo xtask package` builds the humility binaries (with and without probe
+# support) and produces the p5p containing both.
 #
 banner package
 ptime -m cargo xtask package
@@ -54,4 +79,8 @@ pfexec mkdir -p /out
 pfexec chown "$UID" /out
 PKG_NAME="/out/humility.p5p"
 mv pkg/packages/repo/*.p5p "$PKG_NAME"
-sha256sum "$PKG_NAME" > "$PKG_NAME.sha256"
+digest -a sha256 "$PKG_NAME" > "$PKG_NAME.sha256"
+for bin in humility humility-probeless; do
+	cp "target/p5p/$bin" "/out/$bin"
+	digest -a sha256 "/out/$bin" > "/out/$bin.sha256"
+done
