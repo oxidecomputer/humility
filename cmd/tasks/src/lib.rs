@@ -110,6 +110,26 @@
 //!
 //! These options can naturally be combined, e.g. `humility tasks -slvr`.
 //!
+//! If the kernel was built with the `ptime` feature, which accounts the CPU
+//! time spent in each task, two more columns show each task's CPU time (in µs)
+//! and its share of all CPU time since boot, and a line above the table shows
+//! the kernel's own CPU time:
+//!
+//! ```console
+//! $ humility tasks
+//! humility: attached via ST-Link
+//! system time = 1764993
+//! kernel cpu time = 20473918 µs (1.16%)
+//! ID TASK                 GEN PRI     CPU µs   CPU % STATE
+//!  0 jefe                   0   0    3176987   0.18% recv, notif: bit0 bit1(T+7)
+//!  1 rcc_driver             0   1       2118   0.00% recv
+//! ...
+//! 11 idle                   0   5 1709234806  96.84% RUNNING
+//! ```
+//!
+//! Over the network, only the task table can be read, so the columns show raw
+//! timer ticks and no percentages.
+//!
 
 use anyhow::{Context, Result, anyhow, bail};
 use clap::Parser;
@@ -183,6 +203,81 @@ fn print_regs(
     Ok(())
 }
 
+/// CPU time accounting state, for a kernel built with the `ptime` feature. Each
+/// value is `None` if it can't be read (as over the network, where only the
+/// task table is readable).
+struct CpuTime {
+    /// Timer ticks per second (`PTIME_TICKRATE`).
+    tickrate: Option<u64>,
+    /// All ticks accounted so far (`PTIME_LAST_SWITCH`), which is the sum of
+    /// every task's and the kernel's.
+    total: Option<u64>,
+    /// Ticks charged to the kernel (`KERNEL_PTIME`).
+    kernel: Option<u64>,
+}
+
+impl CpuTime {
+    /// Reads the kernel's CPU time accounting state, or returns `None` if the
+    /// kernel wasn't built with the `ptime` feature.
+    fn read(
+        hubris: &HubrisArchive,
+        core: &mut dyn Core,
+        task_t: &HubrisStruct,
+    ) -> Option<Self> {
+        task_t.lookup_member("active").ok()?;
+
+        let mut read = |name: &str| -> Option<reflect::Value> {
+            let var = hubris.lookup_variable(name).ok()?;
+            reflect::read_variable(hubris, core, var).ok()
+        };
+        let tickrate = read("PTIME_TICKRATE")
+            .and_then(|v| u32::from_value(&v).ok())
+            .filter(|&t| t != 0)
+            .map(u64::from);
+        let total = read("PTIME_LAST_SWITCH")
+            .and_then(|v| doppel::Instant::from_value(&v).ok())
+            .map(|i| i.0);
+        let kernel = read("KERNEL_PTIME")
+            .and_then(|v| doppel::Duration::from_value(&v).ok())
+            .map(|d| d.0);
+
+        Some(Self { tickrate, total, kernel })
+    }
+
+    /// Header for the time column.
+    fn time_header(&self) -> &'static str {
+        if self.tickrate.is_some() { "CPU µs" } else { "CPU TICKS" }
+    }
+
+    /// Formats `ticks` as microseconds if the tick rate is known, and as raw
+    /// ticks otherwise.
+    fn time(&self, ticks: u64) -> String {
+        match self.tickrate {
+            Some(rate) => {
+                (u128::from(ticks) * 1_000_000 / u128::from(rate)).to_string()
+            }
+            None => ticks.to_string(),
+        }
+    }
+
+    /// Formats `ticks` as a share of all CPU time, if that's known.
+    fn percent(&self, ticks: u64) -> String {
+        match self.total {
+            Some(total) if total != 0 => {
+                format!("{:.2}%", ticks as f64 * 100.0 / total as f64)
+            }
+            _ => "-".to_owned(),
+        }
+    }
+}
+
+/// Returns the CPU time charged to the task in `task_value`, if the kernel
+/// supports the `ptime` feature.
+fn task_cpu_ticks(task_value: &reflect::Value) -> Option<u64> {
+    let active = task_value.as_struct().ok()?.get("active").ok()?;
+    doppel::Duration::from_value(active).ok().map(|d| d.0)
+}
+
 fn tasks(subargs: TasksArgs, context: &mut ExecutionContext) -> Result<()> {
     let hubris = &context.cli.archive()?;
     let log = context.log();
@@ -239,6 +334,7 @@ pub fn print_tasks(
 
         let ticks =
             if core.is_net() { None } else { Some(hubris.ticks(core)?) };
+        let cpu = CpuTime::read(hubris, core, task_t);
 
         let cur = hubris.current_task(core)?;
         let task_dump = hubris.task_dump();
@@ -309,11 +405,46 @@ pub fn print_tasks(
                 .map(|t| t.to_string())
                 .unwrap_or_else(|| "unavailable-via-net".to_owned())
         )?;
-        writeln!(
-            w,
-            "{:2} {:21} {:>8} {:3} {:9}",
-            "ID", "TASK", "GEN", "PRI", "STATE"
-        )?;
+        if let Some(cpu) = &cpu
+            && let Some(kernel) = cpu.kernel
+        {
+            writeln!(
+                w,
+                "kernel cpu time = {} {} ({})",
+                cpu.time(kernel),
+                if cpu.tickrate.is_some() { "µs" } else { "ticks" },
+                cpu.percent(kernel),
+            )?;
+        }
+        // Size the time column to fit its widest value, as task times grow
+        // without bound (10 digits of µs is under 3 hours).
+        let time_width = cpu.as_ref().map_or(0, |cpu| {
+            tasks
+                .iter()
+                .filter_map(|(_, _, task_value, _)| task_cpu_ticks(task_value))
+                .map(|t| cpu.time(t).chars().count())
+                .chain([cpu.time_header().chars().count()])
+                .max()
+                .unwrap_or(0)
+        });
+        match &cpu {
+            Some(cpu) => writeln!(
+                w,
+                "{:2} {:21} {:>8} {:3} {:>time_width$} {:>7} {:9}",
+                "ID",
+                "TASK",
+                "GEN",
+                "PRI",
+                cpu.time_header(),
+                "CPU %",
+                "STATE"
+            )?,
+            None => writeln!(
+                w,
+                "{:2} {:21} {:>8} {:3} {:9}",
+                "ID", "TASK", "GEN", "PRI", "STATE"
+            )?,
+        }
 
         let mut any_names_truncated = false;
 
@@ -366,11 +497,15 @@ pub fn print_tasks(
             // Special case for the supervisor on a net core, which we can't
             // meaningfully process.
             if i == 0 && core.is_net() {
-                writeln!(
+                write!(
                     w,
-                    "{:2} {:21} {:>8} {:3} [cannot read supervisor memory]",
+                    "{:2} {:21} {:>8} {:3} ",
                     i, modname, "?", task.priority.0
                 )?;
+                if cpu.is_some() {
+                    write!(w, "{:>time_width$} {:>7} ", "?", "?")?;
+                }
+                writeln!(w, "[cannot read supervisor memory]")?;
                 continue;
             } else {
                 write!(
@@ -381,6 +516,17 @@ pub fn print_tasks(
                     u32::from(task.generation),
                     task.priority.0
                 )?;
+                if let Some(cpu) = &cpu {
+                    match task_cpu_ticks(task_value) {
+                        Some(t) => write!(
+                            w,
+                            "{:>time_width$} {:>7} ",
+                            cpu.time(t),
+                            cpu.percent(t)
+                        )?,
+                        None => write!(w, "{:>time_width$} {:>7} ", "?", "?")?,
+                    }
+                }
             }
             explain_state(
                 w,

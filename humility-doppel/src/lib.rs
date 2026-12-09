@@ -65,6 +65,16 @@ pub struct TaskDesc {
     pub initial_stack: u32,
 }
 
+/// A point in time from the kernel's precision timer (`ptime` feature), in
+/// ticks. See `PTIME_TICKRATE`.
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Load)]
+pub struct Instant(pub u64);
+
+/// A span of time from the kernel's precision timer (`ptime` feature), in
+/// ticks. See `PTIME_TICKRATE`.
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Load)]
+pub struct Duration(pub u64);
+
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Load)]
 pub struct Task {
     pub state: TaskState,
