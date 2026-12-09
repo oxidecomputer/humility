@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use anyhow::{Context, Result, bail};
-use cargo_metadata::camino::Utf8Path;
+use cargo_metadata::camino::{Utf8Path, Utf8PathBuf};
 use clap::Parser;
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -24,6 +24,11 @@ enum Xtask {
         #[arg(long)]
         skip_build: bool,
     },
+
+    /// Build an Omicron zone package containing `humility-probeless`,
+    /// suitable for inclusion in the Omicron switch zone. Run `cargo xtask
+    /// package` first to build `target/p5p/humility-probeless`.
+    ZonePackage { output_dir: Utf8PathBuf },
 }
 
 fn make_readme() -> Result<()> {
@@ -186,7 +191,35 @@ fn make_package(skip_build: bool) -> Result<()> {
     bail!("failed to find output package in {repo}");
 }
 
-fn main() -> Result<()> {
+async fn make_zone_package(output_dir: &Utf8Path) -> Result<()> {
+    use omicron_zone_package::package::BuildConfig;
+    use tokio::fs;
+
+    let probeless = Utf8Path::new("target/p5p/humility-probeless");
+    if !probeless.exists() {
+        bail!("{probeless} not found - run `cargo xtask package` first");
+    }
+
+    let config = omicron_zone_package::config::parse("package-manifest.toml")
+        .context("failed to parse package-manifest.toml")?;
+
+    fs::create_dir_all(output_dir)
+        .await
+        .with_context(|| format!("failed to create {output_dir}"))?;
+
+    for (name, package) in config.packages {
+        package
+            .create(&name, output_dir, &BuildConfig::default())
+            .await
+            .with_context(|| format!("failed to create zone package {name}"))?;
+        println!("Successfully built {output_dir}/{name}.tar.gz.");
+    }
+
+    Ok(())
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
     let xtask = Xtask::parse();
 
     match xtask {
@@ -195,6 +228,9 @@ fn main() -> Result<()> {
         }
         Xtask::Package { skip_build } => {
             make_package(skip_build)?;
+        }
+        Xtask::ZonePackage { output_dir } => {
+            make_zone_package(&output_dir).await?;
         }
     }
 

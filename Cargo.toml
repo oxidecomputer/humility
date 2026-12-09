@@ -247,6 +247,7 @@ nprpc = "2.1.3"
 nprpc-udp = "2.1.0"
 num-derive = "0.4"
 num-traits = "0.2"
+omicron-zone-package = "0.12.3"
 parse-size = { version = "1.0", features = ["std"]}
 parse_int = "0.9.0"
 paste = "1.0.15"
@@ -275,6 +276,7 @@ strsim = "0.11"
 termimad = "0.34"
 termios = "0.3" # not usable on windows!
 thiserror = "2.0"
+tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread"] }
 toml = { version = "1.1.2", features = ["preserve_order"] }
 # probe-rs now uses tracing
 tracing-subscriber = { version = "0.3.23", features = ["fmt", "env-filter"] }
