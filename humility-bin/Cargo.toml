@@ -79,6 +79,7 @@ cmd-spd = { workspace = true }
 cmd-spi = { workspace = true }
 cmd-stackmargin = { workspace = true }
 cmd-tasks = { workspace = true }
+cmd-temperance = { workspace = true }
 cmd-test = { workspace = true }
 cmd-validate = { workspace = true }
 cmd-vpd = { workspace = true }
