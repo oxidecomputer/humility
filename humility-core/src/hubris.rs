@@ -4157,14 +4157,18 @@ impl HubrisObjectLoader {
 
         // Temperance schemas are encoded as postcard bytes, instead of using
         // DWARF reflection.
-        let temperance_schemas =
-            Self::schema_symbols(buffer, &elf, TEMPERANCE_SCHEMA_SECTION)?
+        let flat_schemas = |section| -> Result<Vec<HubrisTemperanceSchema>> {
+            Ok(Self::schema_symbols(buffer, &elf, section)?
                 .into_iter()
                 .map(|(linkage, contents)| HubrisTemperanceSchema {
                     name: format!("{:#}", rustc_demangle::demangle(&linkage)),
                     contents,
                 })
-                .collect();
+                .collect())
+        };
+        let temperance_schemas = flat_schemas(TEMPERANCE_SCHEMA_SECTION)?;
+        let temperance_ipc_schemas =
+            flat_schemas(TEMPERANCE_IPC_SCHEMA_SECTION)?;
 
         self.load_object_dwarf(task, buffer, &elf)
             .with_context(|| format!("{}: failed to load DWARF", object))?;
@@ -4196,6 +4200,7 @@ impl HubrisObjectLoader {
                 iface,
                 nprpc_schemas,
                 temperance_schemas,
+                temperance_ipc_schemas,
             },
         );
 
@@ -4519,7 +4524,8 @@ impl HubrisObjectLoader {
     /// Returns each symbol in the `.nprpc_schema` section as a map of linkage
     /// names to raw symbol contents.
     ///
-    /// Also used for the `.temperance_schema` section.
+    /// Also used for the `.temperance_schema` and `.temperance_ipc_schema`
+    /// sections.
     fn schema_symbols(
         buffer: &[u8],
         elf: &goblin::elf::Elf,
@@ -6506,6 +6512,7 @@ pub struct HubrisModule {
     pub iface: Option<Interface>,
     pub nprpc_schemas: Vec<HubrisNprpcSchema>,
     pub temperance_schemas: Vec<HubrisTemperanceSchema>,
+    pub temperance_ipc_schemas: Vec<HubrisTemperanceSchema>,
 }
 
 /// Section containing `nprpc` interface schemas, see
@@ -6530,7 +6537,13 @@ pub struct HubrisNprpcSchema {
 /// `temperance_net::expose_interface!` in Hubris.
 pub const TEMPERANCE_SCHEMA_SECTION: &str = ".temperance_schema";
 
-/// A static in the `.temperance_schema` section of a module
+/// robo: Section containing `temperance-ipc` interface schemas, see
+/// `temperance_ipc::expose_interface!` in Hubris. Its statics are encoded the
+/// same way as those in `.temperance_schema`.
+pub const TEMPERANCE_IPC_SCHEMA_SECTION: &str = ".temperance_ipc_schema";
+
+/// A static in the `.temperance_schema` (or `.temperance_ipc_schema`) section
+/// of a module
 ///
 /// Each static holds the postcard encoding of a
 /// `temperance::flat::FlatInterface`, so it is deserialized without DWARF info.

@@ -286,6 +286,7 @@ a specified target.  (In the above example, one could execute `humility
 - [humility stmsecure](#humility-stmsecure): change secure region settings on the stm32h7
 - [humility tasks](#humility-tasks): list Hubris tasks
 - [humility temperance](#humility-temperance): list and call temperance interfaces
+- [humility temperance-ipc](#humility-temperance-ipc): list and call temperance-ipc interfaces via hiffy
 - [humility test](#humility-test): run Hubristest suite and parse results
 - [humility tofino-eeprom](#humility-tofino-eeprom): read and write to the Tofino SPI EEPROM
 - [humility validate](#humility-validate): validate presence and operation of devices
@@ -3246,6 +3247,40 @@ humility temperance failed: 2 change(s) found
 
 robo: With `-t`, only that task is compared, in both the file and the
 archive.
+
+
+### `humility temperance-ipc`
+
+robo: `humility temperance-ipc` works with the `temperance` interfaces that
+tasks serve over Hubris IPC and expose with
+`temperance_ipc::expose_interface!`. The schemas are read from a debug-only
+`.temperance_ipc_schema` section of the archive, and calls go through
+hiffy, the same way `humility hiffy` calls idol interfaces.
+
+robo: `humility temperance-ipc list` lists the exposed methods and the types
+they use:
+
+```console
+$ humility temperance-ipc list
+TASK         INTERFACE    WIRE KEY              METHOD
+user_leds    user_leds_rpc 2    ebf5aeaf07361059 user_leds_rpc/led_on
+                                                rqst: u32
+                                                resp: enum Result { Ok(()), Err(LedError) }
+...
+```
+
+robo: `humility temperance-ipc call` calls a method, with its argument
+given as JSON in `--arg` and the response printed as JSON:
+
+```console
+$ humility temperance-ipc call user_leds_rpc/led_on --arg 0
+{
+  "Ok": null
+}
+```
+
+robo: If more than one task exposes a method with the same name, select
+one with `--task`.
 
 
 ### `humility test`

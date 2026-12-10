@@ -82,6 +82,7 @@ members = [
     "cmd/stmsecure",
     "cmd/tasks",
     "cmd/temperance",
+    "cmd/temperance-ipc",
     "cmd/test",
     "cmd/validate",
     "cmd/vpd",
@@ -210,6 +211,7 @@ cmd-stackmargin = { path = "./cmd/stackmargin", package = "humility-cmd-stackmar
 cmd-stmsecure = { path = "./cmd/stmsecure", package = "humility-cmd-stmsecure" }
 cmd-tasks = { path = "./cmd/tasks", package = "humility-cmd-tasks" }
 cmd-temperance = { path = "./cmd/temperance", package = "humility-cmd-temperance" }
+cmd-temperance-ipc = { path = "./cmd/temperance-ipc", package = "humility-cmd-temperance-ipc" }
 cmd-test = { path = "./cmd/test", package = "humility-cmd-test" }
 cmd-validate = { path = "./cmd/validate", package = "humility-cmd-validate" }
 cmd-vpd = { path = "./cmd/vpd", package = "humility-cmd-vpd" }

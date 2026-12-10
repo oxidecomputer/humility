@@ -1960,6 +1960,7 @@ dependencies = [
  "humility-cmd-stmsecure",
  "humility-cmd-tasks",
  "humility-cmd-temperance",
+ "humility-cmd-temperance-ipc",
  "humility-cmd-test",
  "humility-cmd-tofino-eeprom",
  "humility-cmd-validate",
@@ -2818,6 +2819,25 @@ dependencies = [
  "serde_json",
  "temperance",
  "temperance-udp",
+]
+
+[[package]]
+name = "humility-cmd-temperance-ipc"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "hif",
+ "humility-cli",
+ "humility-core",
+ "humility-hiffy",
+ "humility-idol",
+ "parse_int",
+ "postcard 2.0.0-rc.2",
+ "postcard-dyn",
+ "postcard-schema",
+ "serde_json",
+ "temperance",
 ]
 
 [[package]]

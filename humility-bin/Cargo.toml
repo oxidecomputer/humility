@@ -80,6 +80,7 @@ cmd-spi = { workspace = true }
 cmd-stackmargin = { workspace = true }
 cmd-tasks = { workspace = true }
 cmd-temperance = { workspace = true }
+cmd-temperance-ipc = { workspace = true }
 cmd-test = { workspace = true }
 cmd-validate = { workspace = true }
 cmd-vpd = { workspace = true }
