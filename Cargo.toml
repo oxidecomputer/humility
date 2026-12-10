@@ -276,8 +276,8 @@ strum = "0.28"
 strum_macros = "0.28"
 syn = "2.0"
 strsim = "0.11"
-temperance = { version = "3.0.0-rc.0", features = ["std", "legacy-keys"] }
-temperance-udp = "3.0.0-rc.0"
+temperance = { version = "3.0.0-rc.1", features = ["std", "legacy-keys"] }
+temperance-udp = "3.0.0-rc.1"
 termimad = "0.34"
 termios = "0.3" # not usable on windows!
 thiserror = "2.0"
