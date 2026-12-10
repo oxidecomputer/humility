@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use anyhow::{Context, Result, bail};
+use cargo_metadata::camino::Utf8Path;
 use clap::Parser;
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -15,10 +16,11 @@ enum Xtask {
     /// Compiles readme
     Readme,
 
-    /// Build the humility binary and produce a Helios (p5p) package.
+    /// Build the humility binaries (with and without probe support) and
+    /// produce a Helios (p5p) package containing both.
     Package {
-        /// Skip building the humility binary; package the existing
-        /// `target/release/humility`.
+        /// Skip building the humility binaries; package the existing
+        /// `target/p5p/humility` and `target/p5p/humility-probeless`.
         #[arg(long)]
         skip_build: bool,
     },
@@ -117,6 +119,23 @@ fn make_readme() -> Result<()> {
     Ok(())
 }
 
+fn build_humility(root: &Utf8Path, extra: &[&str]) -> Result<()> {
+    let mut args = vec!["build", "--profile", "p5p", "-p", "humility-bin"];
+    args.extend_from_slice(extra);
+
+    let status = Command::new("cargo")
+        .args(&args)
+        .current_dir(root)
+        .status()
+        .context("failed to run `cargo build`")?;
+
+    if !status.success() {
+        bail!("`cargo {}` failed", args.join(" "));
+    }
+
+    Ok(())
+}
+
 fn make_package(skip_build: bool) -> Result<()> {
     use cargo_metadata::MetadataCommand;
 
@@ -125,15 +144,21 @@ fn make_package(skip_build: bool) -> Result<()> {
     let root = metadata.workspace_root;
 
     if !skip_build {
-        let status = Command::new("cargo")
-            .args(["build", "--release", "-p", "humility-bin"])
-            .current_dir(&root)
-            .status()
-            .context("failed to run `cargo build`")?;
+        let bin_dir = metadata.target_directory.join("p5p");
+        let binary = bin_dir.join("humility");
 
-        if !status.success() {
-            bail!("`cargo build --release -p humility-bin` failed");
-        }
+        //
+        // Both variants are built as `target/p5p/humility`, so we build the
+        // probeless variant first and move it aside before building the
+        // default variant in its place.
+        //
+        build_humility(&root, &["--no-default-features"])?;
+        let probeless = bin_dir.join("humility-probeless");
+        std::fs::rename(&binary, &probeless).with_context(|| {
+            format!("failed to rename {binary} to {probeless}")
+        })?;
+
+        build_humility(&root, &[])?;
     }
 
     let pkg_dir = root.join("pkg");

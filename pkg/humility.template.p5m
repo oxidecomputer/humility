@@ -7,3 +7,4 @@ set name=variant.arch value=i386
 dir  path=usr     owner=root group=sys mode=0755
 dir  path=usr/bin owner=root group=bin mode=0755
 file path=usr/bin/humility owner=root group=bin mode=0755
+file path=usr/bin/humility-probeless owner=root group=bin mode=0755

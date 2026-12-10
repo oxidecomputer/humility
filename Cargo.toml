@@ -300,3 +300,9 @@ debug = "line-tables-only"
 inherits = "release"
 debug = false
 debug-assertions = true
+
+[profile.p5p]
+inherits = "release"
+debug = false
+strip = "debuginfo"
+
