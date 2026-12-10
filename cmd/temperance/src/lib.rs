@@ -50,9 +50,43 @@
 //! `{"I2cError": {"code": 3}}`.
 //!
 //! Use `-t` to select the interfaces of a specific task.
+//!
+//! robo: `humility temperance list --json` prints the exposed interfaces as
+//! JSON. Methods refer to their types by a hash of the type's schema, and each
+//! type is described once, as pseudocode. `diff` only compares the hashes. Use `-o` to write it to a file instead of stdout.
+//! This is intended to be checked in alongside an image, as a record of its
+//! network API.
+//!
+//! ```console
+//! $ humility -a build-gimlet-f-image-default.zip temperance list --json -o gimlet-f.json
+//! ```
+//!
+//! robo: `humility temperance diff` compares a file from
+//! `temperance list --json` against the archive, and prints any tasks,
+//! interfaces, or methods that were added (`+`), removed (`-`), or changed
+//! (`~`). It exits with an error if there are any differences at all, so it
+//! can be used in CI to check that a checked-in file is up to date.
+//!
+//! ```console
+//! $ humility -a build-gimlet-f-image-default.zip temperance diff gimlet-f.json
+//! ~ sbirpc/all_rpcs/sp3_sb_tsi/read_cpu_temp (key)
+//!     old: "4765bf8b9ba3654a"
+//!     new: "c2e0f61c244390d6"
+//! ~ sbirpc/all_rpcs/sp3_sb_tsi/read_cpu_temp (response)
+//!     old: enum Result { Ok(u8), Err(u32) } (9188f3322f7351f0)
+//!     new: enum Result { Ok(f32), Err(u32) } (ee1f3334a412b0f2)
+//! humility temperance failed: 2 change(s) found
+//! ```
+//!
+//! robo: With `-t`, only that task is compared, in both the file and the
+//! archive.
+
+mod schema;
 
 use std::collections::BTreeSet;
+use std::io::Write;
 use std::net::{SocketAddr, SocketAddrV6};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -63,6 +97,7 @@ use humility_doppel::nprpc_schema;
 use humility_net::ScopedV6Addr;
 use postcard_schema::key::Key;
 use postcard_schema::schema::OwnedDataModelType;
+use schema::{Metadata, SchemaFile};
 use temperance::flat::{
     OwnedFlatInterface, OwnedInterfaceInfo, OwnedMethodInfo,
 };
@@ -85,7 +120,21 @@ pub struct TemperanceArgs {
 #[derive(Subcommand, Debug)]
 enum TemperanceCmd {
     /// list all methods, with their request and response types
-    List,
+    List {
+        /// robo: print the schemas as JSON, for use with `temperance diff`
+        #[clap(long)]
+        json: bool,
+
+        /// robo: write the JSON to this file instead of stdout
+        #[clap(long, short, requires = "json")]
+        output: Option<PathBuf>,
+    },
+    /// robo: compare a file from `list --json` against the archive, failing
+    /// on any difference
+    Diff {
+        /// robo: file from `temperance list --json`
+        old: PathBuf,
+    },
     /// call a method over the network
     Call {
         /// full name of the method to call, e.g. `iface/method`
@@ -114,11 +163,42 @@ fn temperancecmd(
     let ifaces = load(&hubris, subargs.task.as_deref())?;
 
     match subargs.cmd {
-        TemperanceCmd::List => {
+        TemperanceCmd::List { json: false, .. } => {
+            require_any(&ifaces, subargs.task.as_deref())?;
             list(&ifaces);
             Ok(())
         }
+        TemperanceCmd::List { json: true, output } => {
+            require_any(&ifaces, subargs.task.as_deref())?;
+            let bytes = schema_file(&hubris, &ifaces)?.to_json()?;
+            match output {
+                Some(path) => std::fs::write(&path, bytes)
+                    .with_context(|| format!("writing {}", path.display()))?,
+                None => std::io::stdout().write_all(&bytes)?,
+            }
+            Ok(())
+        }
+        TemperanceCmd::Diff { old } => {
+            let bytes = std::fs::read(&old)
+                .with_context(|| format!("reading {}", old.display()))?;
+            let mut old_file = SchemaFile::from_json(&bytes)
+                .with_context(|| format!("parsing {}", old.display()))?;
+            if let Some(task) = &subargs.task {
+                old_file.retain_task(task);
+            }
+            let new_file = schema_file(&hubris, &ifaces)?;
+
+            let changes = schema::diff(&old_file, &new_file)?;
+            for change in &changes {
+                println!("{change}");
+            }
+            if !changes.is_empty() {
+                bail!("{} change(s) found", changes.len());
+            }
+            Ok(())
+        }
         TemperanceCmd::Call { port, call, arg, timeout_ms } => {
+            require_any(&ifaces, subargs.task.as_deref())?;
             // Get IP addr from `humility --ip`
             let Some(ip_res) = context.cli.ip.as_ref().cloned() else {
                 bail!("missing target IP, specify with `--ip`");
@@ -192,14 +272,35 @@ fn load(
         }
     }
 
+    Ok(ifaces)
+}
+
+/// robo: Returns an error if no interfaces were found, naming the task if one
+/// was selected.
+fn require_any(
+    ifaces: &[(String, OwnedInterfaceInfo)],
+    task: Option<&str>,
+) -> Result<()> {
     if ifaces.is_empty() {
         match task {
             Some(task) => bail!("task {task} does not expose any interfaces"),
             None => bail!("no tasks expose any temperance interfaces"),
         }
     }
+    Ok(())
+}
 
-    Ok(ifaces)
+/// robo: Builds the schema file for `ifaces`, taking the app name and board
+/// from the archive's manifest, and looking up each task's port there.
+fn schema_file(
+    hubris: &HubrisArchive,
+    ifaces: &[(String, OwnedInterfaceInfo)],
+) -> Result<SchemaFile> {
+    let manifest = &hubris.manifest;
+    let metadata = Metadata::new(&manifest.name, &manifest.board);
+    SchemaFile::new(metadata, ifaces, |task| {
+        manifest.get_socket_by_task(task).ok().map(|s| s.port)
+    })
 }
 
 /// Loads the interfaces a module exposes.

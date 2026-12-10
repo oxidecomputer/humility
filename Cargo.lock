@@ -2814,6 +2814,7 @@ dependencies = [
  "postcard 2.0.0-rc.2",
  "postcard-dyn",
  "postcard-schema",
+ "serde",
  "serde_json",
  "temperance",
  "temperance-udp",

@@ -14,6 +14,7 @@ humility-net = { workspace = true }
 postcard2 = { workspace = true }
 postcard-dyn = { workspace = true }
 postcard-schema = { workspace = true }
-serde_json = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["raw_value"] }
 temperance = { workspace = true }
 temperance-udp = { workspace = true }

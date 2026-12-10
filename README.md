@@ -3217,6 +3217,36 @@ Enums use serde's default JSON representation, e.g. `"Timeout"` or
 
 Use `-t` to select the interfaces of a specific task.
 
+robo: `humility temperance list --json` prints the exposed interfaces as
+JSON. Methods refer to their types by a hash of the type's schema, and each
+type is described once, as pseudocode. `diff` only compares the hashes. Use `-o` to write it to a file instead of stdout.
+This is intended to be checked in alongside an image, as a record of its
+network API.
+
+```console
+$ humility -a build-gimlet-f-image-default.zip temperance list --json -o gimlet-f.json
+```
+
+robo: `humility temperance diff` compares a file from
+`temperance list --json` against the archive, and prints any tasks,
+interfaces, or methods that were added (`+`), removed (`-`), or changed
+(`~`). It exits with an error if there are any differences at all, so it
+can be used in CI to check that a checked-in file is up to date.
+
+```console
+$ humility -a build-gimlet-f-image-default.zip temperance diff gimlet-f.json
+~ sbirpc/all_rpcs/sp3_sb_tsi/read_cpu_temp (key)
+    old: "4765bf8b9ba3654a"
+    new: "c2e0f61c244390d6"
+~ sbirpc/all_rpcs/sp3_sb_tsi/read_cpu_temp (response)
+    old: enum Result { Ok(u8), Err(u32) } (9188f3322f7351f0)
+    new: enum Result { Ok(f32), Err(u32) } (ee1f3334a412b0f2)
+humility temperance failed: 2 change(s) found
+```
+
+robo: With `-t`, only that task is compared, in both the file and the
+archive.
+
 
 ### `humility test`
 
