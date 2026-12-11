@@ -3202,6 +3202,26 @@ ID TASK                 GEN PRI STATE
 
 These options can naturally be combined, e.g. `humility tasks -slvr`.
 
+If the kernel was built with the `ptime` feature, which accounts the CPU
+time spent in each task, two more columns show each task's CPU time (in µs)
+and its share of all CPU time since boot, and a line above the table shows
+the kernel's own CPU time:
+
+```console
+$ humility tasks
+humility: attached via ST-Link
+system time = 1764993
+kernel cpu time = 20473918 µs (1.16%)
+ID TASK                 GEN PRI     CPU µs   CPU % STATE
+ 0 jefe                   0   0    3176987   0.18% recv, notif: bit0 bit1(T+7)
+ 1 rcc_driver             0   1       2118   0.00% recv
+...
+11 idle                   0   5 1709234806  96.84% RUNNING
+```
+
+Over the network, only the task table can be read, so the columns show raw
+timer ticks and no percentages.
+
 
 
 ### `humility test`
