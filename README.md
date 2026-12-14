@@ -263,7 +263,7 @@ a specified target.  (In the above example, one could execute `humility
 - [humility monorail](#humility-monorail): Management network control and debugging
 - [humility mwocp](#humility-mwocp): Murata power shelf operations
 - [humility net](#humility-net): Management network device-side control and debugging
-- [humility nprpc](#humility-nprpc): list and call nprpc interfaces
+- [humility nprpc](#humility-nprpc): alias for `humility temperance`
 - [humility pmbus](#humility-pmbus): scan for and read PMBus devices
 - [humility power](#humility-power): show power-related information
 - [humility powershelf](#humility-powershelf): inspect powershelf over the management network
@@ -285,6 +285,7 @@ a specified target.  (In the above example, one could execute `humility
 - [humility stackmargin](#humility-stackmargin): calculate and print stack margins by task
 - [humility stmsecure](#humility-stmsecure): change secure region settings on the stm32h7
 - [humility tasks](#humility-tasks): list Hubris tasks
+- [humility temperance](#humility-temperance): list and call temperance interfaces
 - [humility test](#humility-test): run Hubristest suite and parse results
 - [humility tofino-eeprom](#humility-tofino-eeprom): read and write to the Tofino SPI EEPROM
 - [humility validate](#humility-validate): validate presence and operation of devices
@@ -1827,47 +1828,10 @@ VSC8552; this is indicated with `--` in the relevant table positions.
 
 ### `humility nprpc`
 
-`humility nprpc` works with the `nprpc` interfaces that tasks expose with
-`nprpc_net::expose_interface!`. The schemas are read from a debug-only
-INFO section of the archive.
+`humility nprpc` is an alias for [`humility temperance`], kept for backwards
+compatibility. It takes the same arguments.
 
-`humility nprpc list` lists methods and types from exposed interfaces.
-
-```console
-$ humility -a build-gimlet-f-dev-image-default.zip nprpc list
-TASK         INTERFACE    KEY              METHOD
-sbirpc       all_rpcs     0c8ae9f8fb4d8025 sp3_raw_sb_rmi/smm_read_word
-                                           rqst: u8
-                                           resp: enum Result<T, E> { Ok(u32), Err(SbRmiCallError) }
-...
-
-TYPES (sbirpc/all_rpcs)
-    enum SbRmiCallError { I2cError { code: u32 }, Timeout, ... }
-    ...
-```
-
-`humility nprpc call` calls a method over the network. This uses the
-schema information from the archive to convert the JSON `--arg` into a
-request, and the response back into JSON. Use `--ip` on the top
-level to specify the address of the device. Providing `--task` will
-automatically select the correct port, or a specific port can be provided
-using `--port`.
-
-```console
-$ humility \
-    -a build-gimlet-f-dev-image-default.zip \
-    --ip 'fe80::c1d:7dff:feef:9f1d%eth0' \
-    nprpc call --task 'sbirpc' sp3_sb_rmi/read_cclk_freq_limit
-{
-  "Ok": 3700
-}
-```
-
-`--arg` defaults to `null`, which is suitable for methods that take `()`.
-Enums use serde's default JSON representation, e.g. `"Timeout"` or
-`{"I2cError": {"code": 3}}`.
-
-Use `-t` to select the interfaces of a specific task.
+[`humility temperance`]: #humility-temperance
 
 
 ### `humility pmbus`
@@ -3202,6 +3166,56 @@ ID TASK                 GEN PRI STATE
 
 These options can naturally be combined, e.g. `humility tasks -slvr`.
 
+
+
+### `humility temperance`
+
+`humility temperance` works with the `temperance` interfaces that tasks expose with
+`temperance_net::expose_interface!`. The schemas are read from a debug-only
+INFO section of the archive.
+
+Archives from before Hubris switched to `temperance` expose `nprpc`
+interfaces instead, which speak wire version 1. These are listed and called
+the same way; the `WIRE` column of `list` shows each interface's wire
+version.
+
+`humility temperance list` lists methods and types from exposed interfaces.
+
+```console
+$ humility -a build-gimlet-f-dev-image-default.zip temperance list
+TASK         INTERFACE    WIRE KEY              METHOD
+sbirpc       all_rpcs     2    c2e0f61c244390d6 sp3_sb_tsi/read_cpu_temp
+                                                rqst: ()
+                                                resp: enum Result { Ok(f32), Err(u32) }
+...
+
+TYPES (sbirpc/all_rpcs)
+    enum SbRmiCallError { I2cError { code: u32 }, Timeout, ... }
+    ...
+```
+
+`humility temperance call` calls a method over the network. This uses the
+schema information from the archive to convert the JSON `--arg` into a
+request, and the response back into JSON. Use `--ip` on the top
+level to specify the address of the device. Providing `--task` will
+automatically select the correct port, or a specific port can be provided
+using `--port`.
+
+```console
+$ humility \
+    -a build-gimlet-f-dev-image-default.zip \
+    --ip 'fe80::c1d:7dff:feef:9f1d%eth0' \
+    temperance call --task 'sbirpc' sp3_sb_rmi/read_cclk_freq_limit
+{
+  "Ok": 3700
+}
+```
+
+`--arg` defaults to `null`, which is suitable for methods that take `()`.
+Enums use serde's default JSON representation, e.g. `"Timeout"` or
+`{"I2cError": {"code": 3}}`.
+
+Use `-t` to select the interfaces of a specific task.
 
 
 ### `humility test`
