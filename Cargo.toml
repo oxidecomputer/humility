@@ -253,9 +253,10 @@ parse_int = "0.9.0"
 paste = "1.0.15"
 postcard = "0.7.0"
 # postcard v2, for reading temperance schemas, `postcard` v0.7 is used for hiffy
-postcard2 = { package = "postcard", version = "2.0.0-rc.2" }
-postcard-dyn = "0.5.0-rc.2"
-postcard-schema = { version = "0.5.0-rc.2", features = ["legacy-schema-ng-v0_4"] }
+postcard2 = { package = "postcard", version = "2.0.0-rc.5" }
+postcard-dyn = "0.5.0-rc.5"
+postcard-schema = "1.0.0-rc.5"
+postcard-schema-legacy = { version = "1.0.0-rc.5", features = ["schema-ng-v0_4"] }
 proc-macro2 = "1.0"
 quote = "1.0"
 rand = "0.10"
@@ -276,8 +277,8 @@ strum = "0.28"
 strum_macros = "0.28"
 syn = "2.0"
 strsim = "0.11"
-temperance = { version = "3.0.0-rc.0", features = ["std", "legacy-keys"] }
-temperance-udp = "3.0.0-rc.0"
+temperance = { version = "3.0.0-rc.5", features = ["std", "legacy-keys"] }
+temperance-udp = "3.0.0-rc.5"
 termimad = "0.34"
 termios = "0.3" # not usable on windows!
 thiserror = "2.0"

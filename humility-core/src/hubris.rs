@@ -4552,9 +4552,9 @@ impl HubrisObjectLoader {
             // https://docs.rs/nprpc/latest/nprpc/flat/struct.FlatInterface.html
             //
             // In `.temperance_schema`, they are instead byte arrays of the
-            // encoded `FlatInterface`.
+            // encoded schema table.
             //
-            // https://docs.rs/postcard-schema/0.5.0-rc.2/postcard_schema/table/index.html
+            // https://docs.rs/postcard-schema-table/latest/postcard_schema_table/macro.schema_table_bytes.html
             let contents = sym
                 .st_value
                 .checked_sub(shdr.sh_addr)

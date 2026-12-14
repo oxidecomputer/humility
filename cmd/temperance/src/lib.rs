@@ -225,7 +225,7 @@ fn load_interfaces(
     // Convert all `.nprpc_schema` sections into `temperance` interfaces
     for iface in nprpc_schema::load_interfaces(hubris, module)? {
         let ty = |t| {
-            OwnedDataModelType::try_from(t)
+            postcard_schema_legacy::ng_v0_4::convert(t)
                 .map_err(|e| anyhow!("converting schema {t}: {e}"))
         };
         let methods = iface
@@ -235,7 +235,7 @@ fn load_interfaces(
                 Ok(OwnedMethodInfo {
                     name: m.name.clone(),
                     key: Key::from_bytes(m.key.to_bytes()),
-                    req_schema: ty(&m.req_schema)?,
+                    rqst_schema: ty(&m.req_schema)?,
                     resp_schema: ty(&m.resp_schema)?,
                 })
             })
@@ -268,7 +268,7 @@ fn list(ifaces: &[(String, OwnedInterfaceInfo)]) {
                 "{task:12} {:12} {wire:<4} {key:016x} {}",
                 iface.name, m.name
             );
-            println!("{:47} rqst: {}", "", m.req_schema);
+            println!("{:47} rqst: {}", "", m.rqst_schema);
             println!("{:47} resp: {}", "", m.resp_schema);
         }
     }
@@ -277,7 +277,7 @@ fn list(ifaces: &[(String, OwnedInterfaceInfo)]) {
         let defs = iface
             .methods
             .iter()
-            .flat_map(|m| [&m.req_schema, &m.resp_schema])
+            .flat_map(|m| [&m.rqst_schema, &m.resp_schema])
             .flat_map(|ty| ty.all_used_types())
             .filter(|ty| match ty {
                 OwnedDataModelType::Struct { .. } => true,
@@ -297,7 +297,7 @@ fn list(ifaces: &[(String, OwnedInterfaceInfo)]) {
                 //   enum SbRmiCallError { ... }
                 // ```
                 //
-                // postcard-schema 0.5 uses `Result` instead of Result<T, E>.
+                // postcard-schema 1.0 uses `Result` instead of Result<T, E>.
                 OwnedDataModelType::Enum { name, .. } => {
                     !matches!(&**name, "Option<T>" | "Result<T, E>" | "Result")
                 }
@@ -358,11 +358,11 @@ fn call_method(
     timeout_ms: u64,
 ) -> Result<serde_json::Value> {
     let version = iface.wire_version;
-    let body = postcard_dyn::to_stdvec_dyn(&method.req_schema, arg)
+    let body = postcard_dyn::to_stdvec_dyn(&method.rqst_schema, arg)
         .with_context(|| {
             format!(
                 "--arg doesn't match the request schema {}",
-                method.req_schema
+                method.rqst_schema
             )
         })?;
 
