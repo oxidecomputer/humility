@@ -11,6 +11,8 @@
 #:   "=/out/humility.sha256",
 #:   "=/out/humility-probeless",
 #:   "=/out/humility-probeless.sha256",
+#:   "=/out/omicron-humility-probeless.tar.gz",
+#:   "=/out/omicron-humility-probeless.sha256.txt",
 #: ]
 #:
 #: [[publish]]
@@ -43,6 +45,16 @@
 #: name = "humility-probeless.sha256"
 #: from_output = "/out/humility-probeless.sha256"
 #:
+#: [[publish]]
+#: series = "image"
+#: name = "omicron-humility-probeless.tar.gz"
+#: from_output = "/out/omicron-humility-probeless.tar.gz"
+#:
+#: [[publish]]
+#: series = "image"
+#: name = "omicron-humility-probeless.sha256.txt"
+#: from_output = "/out/omicron-humility-probeless.sha256.txt"
+#:
 
 set -ex
 
@@ -74,6 +86,13 @@ rustc --version
 banner package
 ptime -m cargo xtask package
 
+#
+# Also package humility-probeless as an Omicron zone image. This is used to
+# add Humility to the switch zone.
+#
+banner zone-package
+ptime -m cargo xtask zone-package target/omicron
+
 banner copy
 pfexec mkdir -p /out
 pfexec chown "$UID" /out
@@ -84,3 +103,7 @@ for bin in humility humility-probeless; do
 	cp "target/p5p/$bin" "/out/$bin"
 	digest -a sha256 "/out/$bin" > "/out/$bin.sha256"
 done
+
+ZONE_PKG="/out/omicron-humility-probeless.tar.gz"
+mv target/omicron/omicron-humility-probeless.tar.gz "$ZONE_PKG"
+digest -a sha256 "$ZONE_PKG" > /out/omicron-humility-probeless.sha256.txt

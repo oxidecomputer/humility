@@ -8,3 +8,5 @@ cargo-readme = { workspace = true }
 clap = { workspace = true }
 anyhow = { workspace = true }
 cargo_metadata = { workspace = true }
+omicron-zone-package = { workspace = true }
+tokio = { workspace = true }

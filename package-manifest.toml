@@ -1,0 +1,8 @@
+[package.omicron-humility-probeless]
+service_name = "humility"
+source.type = "local"
+# The probeless build uses --profile p5p so we need to be explicit with the source path.
+source.paths = [
+  { from = "target/p5p/humility-probeless", to = "/opt/oxide/humility/bin/humility" },
+]
+output.type = "zone"
